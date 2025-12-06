@@ -1,3 +1,4 @@
 exports/*
 data/*
-playlist_manager/playlists.json
+playlist_manager/.playlist/*
+playlist_manager/.session/*

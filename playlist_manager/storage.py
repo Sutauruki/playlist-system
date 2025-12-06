@@ -3,7 +3,7 @@ import os
 import tempfile
 from pathlib import Path
 
-DB_FILE = Path('playlist_manager/playlists.json')
+DB_FILE = Path('playlist_manager/.playlist/playlists.json')
 
 def load_store(path: Path = DB_FILE):
     if not path.exists() :

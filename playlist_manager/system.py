@@ -2,6 +2,7 @@ import time
 from playlist_manager.playlist import Playlist
 from playlist_manager.song import Song
 from playlist_manager import storage
+from playlist_manager import session
 
 class PlaylistSystem:
     """Interactive playlist manager with authentication and playlist operations.
@@ -31,23 +32,38 @@ class PlaylistSystem:
 
         Returns True on success; otherwise returns False.
         """
+
+        sess = session.load_session()
+        if session.is_locked(sess):
+            remaining_time = session.remaining_lock_seconds(sess)
+            minutes = remaining_time // 60
+            seconds = remaining_time % 60
+            print(f"Account locked. Try again in {minutes} minutes and {seconds} seconds.")
+            return False
+
         attempts = 3
         while attempts > 0:
             user = input("Username: ")
             if user != self.username:
                 print("Username not recognized.")
+                sess = session.register_failed_attempt(sess)
                 attempts -= 1
                 continue
             while attempts > 0:
                 pw = input("Password: ")
                 if pw == self.password:
+                    session.reset_session(sess)
                     print("Login successful")
                     return True
+                sess = session.register_failed_attempt(sess)
                 attempts -= 1
                 if attempts > 0:
                     print("Password is not correct")
             break
-        print("Too many attempts. Locked (simulated).")
+        if session.is_locked(sess):
+            print("Too many failed attempts. Locked for 5 minutes.")
+            return False
+        print("Too many attempts. Locked")
         return False
 
     def run(self):
