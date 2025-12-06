@@ -1,6 +1,7 @@
 import time
 from playlist_manager.playlist import Playlist
 from playlist_manager.song import Song
+from playlist_manager import storage
 
 class PlaylistSystem:
     """Interactive playlist manager with authentication and playlist operations.
@@ -9,9 +10,16 @@ class PlaylistSystem:
     detect duplicates, sort/shuffle, and export/import playlists.
     """
     def __init__(self):
+        store = storage.load_store()
         self.playlists = {}
         self.username = "user123"
         self.password = "Givemetheykey123"
+
+        for pname, songs in store.get("playlists", {}).items() :
+            pl = Playlist(name=pname)
+            for sdict in songs :
+                pl.songs.append(Song.from_dict(sdict))
+            self.playlists[pname] = pl
 
     def login(self):
         """Authenticate the user before granting access to features.
@@ -131,7 +139,7 @@ class PlaylistSystem:
         self.add_song(target, name, singer, genre)
         if self.playlists[target].has_duplicate(name):
             print("Warning: duplicate song in playlist.")
-        print("Song added successfully.")
+        print("""Song added successfully.""")
 
     def edit_song_flow(self):
         if not self.playlists:
@@ -159,9 +167,11 @@ class PlaylistSystem:
         genre = input("New genre: ")
         updated = p.update_song(old, new, singer, genre)
         if updated:
-            print("Song updated.")
+            storage.save_store(self.export_playlists_to_dict())
+            print("""Song updated.""")
         else:
             print("Song not found.")
+            
     def rename_playlist_flow(self):
         if not self.playlists:
             print("No playlists exist.")
@@ -183,7 +193,9 @@ class PlaylistSystem:
             print("A playlist with this name already exists.")
             return
         self.playlists[new_name] = self.playlists.pop(old_name)
-        print("Playlist renamed.")
+        storage.save_store(self.export_playlists_to_dict())
+        print("""Playlist renamed.""")
+
     def delete_playlist_flow(self):
         if not self.playlists:
             print("No playlists exist.")
@@ -200,9 +212,11 @@ class PlaylistSystem:
         confirm = input("Are you sure? (y/n): ").strip().lower()
         if confirm == "y":
             del self.playlists[name]
-            print("Playlist deleted.")
+            storage.save_store(self.export_playlists_to_dict())
+            print("""Playlist deleted.""")
         else:
             print("Cancelled.")
+
     def remove_song_flow(self):
         if not self.playlists:
             print("No playlists exist.")
@@ -225,7 +239,9 @@ class PlaylistSystem:
             print(f"- {s.name} by {s.singer} ({s.genre})")
         song_name = input("Song name to remove: ").strip()
         p.remove_song(song_name)
+        storage.save_store(self.export_playlists_to_dict())
         print("Song removed.")
+
     def find_duplicates_flow(self):
         found = False
         for pname, p in self.playlists.items():
@@ -256,12 +272,16 @@ class PlaylistSystem:
             self.playlists[playlist_name] = Playlist(playlist_name)
         song = Song(name, singer, genre)
         self.playlists[playlist_name].add_song(song)
+        storage.save_store(self.export_playlists_to_dict())
 
     def edit_song(self, playlist_name, old, new, singer, genre):
         """Edit a song in a playlist; returns True if updated, else False."""
         if playlist_name not in self.playlists:
             return False
-        return self.playlists[playlist_name].update_song(old, new, singer, genre)
+        updated = self.playlists[playlist_name].update_song(old, new, singer, genre)
+        if updated:
+            storage.save_store(self.export_playlists_to_dict())
+        return updated
 
     def sort_playlists(self):
         """Sort playlists case-insensitively and return the ordered names."""
@@ -270,6 +290,7 @@ class PlaylistSystem:
         print("Playlists sorted:")
         for name, _ in sorted_items:
             print(f"- {name}")
+        storage.save_store(self.export_playlists_to_dict())
         return [name for name, _ in sorted_items]
 
     def sort_songs_in_playlists(self):
@@ -279,6 +300,7 @@ class PlaylistSystem:
             p.sort_songs()
             result[name] = [s.name for s in p.songs]
         print("Songs sorted")
+        storage.save_store(self.export_playlists_to_dict())
         return result
 
     def shuffle_songs_in_playlists(self):
@@ -288,6 +310,7 @@ class PlaylistSystem:
             p.shuffle_songs()
             result[name] = [s.name for s in p.songs]
         print("Songs shuffled")
+        storage.save_store(self.export_playlists_to_dict())
         return result
 
     def export_playlists(self):
@@ -302,12 +325,14 @@ class PlaylistSystem:
         if new_name in self.playlists:
             return False
         self.playlists[new_name] = self.playlists.pop(old_name)
+        storage.save_store(self.export_playlists_to_dict())
         return True
 
     def delete_playlist(self, name):
         # Delete a playlist by name; returns True if deleted, else False.
         if name in self.playlists:
             del self.playlists[name]
+            storage.save_store(self.export_playlists_to_dict())
             return True
         return False
 
@@ -316,6 +341,7 @@ class PlaylistSystem:
         if playlist_name not in self.playlists:
             return False
         self.playlists[playlist_name].remove_song(song_name)
+        storage.save_store(self.export_playlists_to_dict())
         return True
 
     def find_duplicates(self):
@@ -402,4 +428,9 @@ class PlaylistSystem:
         except FileNotFoundError:
             return 0
         
+        if count > 0:
+            storage.save_store(self.export_playlists_to_dict())
         return count
+
+    def export_playlists_to_dict(self) : 
+        return {"playlists" : {name : [s.to_dict() for s in pl.songs] for name, pl in self.playlists.items()}}

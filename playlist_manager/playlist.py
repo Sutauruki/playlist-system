@@ -42,3 +42,17 @@ class Playlist:
         """Return True if more than one song matches `name` (case-insensitive)."""
         # Count songs with matching lowercase name and check if count exceeds 1
         return sum(1 for s in self.songs if s.name.lower() == name.lower()) > 1
+
+    def to_dict(self) :
+        """Convert the playlist object to a dictionary."""
+        return {
+            "name": self.name, 
+            "songs": [s.to_dict() for s in self.songs]
+        }
+
+    @classmethod
+    def from_dict(cls, d) :
+        pl = cls(name = d.get("name", "").strip())
+        songs = d.get("songs", [])
+        for sd in songs : 
+            pl.songs.append(__import__("playlist_manager.song", fromlist=[""]).Song.from_dict(sd))
